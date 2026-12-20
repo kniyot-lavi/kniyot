@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e4572e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="קניות">
+<title>רשימת קניות משותפת</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23e4572e'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle'%3E🛒%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#f6f1ea;--chat:#efe6da;--card:#fff;--ink:#1d1a17;--mute:#7a7068;--acc:#e4572e;--a:#ffd9c4;--b:#d4ebd6;--line:#e2d8cb;--miss:#fff1c2}
+@media (prefers-color-scheme:dark){:root{--bg:#141210;--chat:#1c1916;--card:#23201c;--ink:#f2ece4;--mute:#a39a90;--a:#5a2e1c;--b:#1f4227;--line:#34302b;--miss:#4a3d12}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#setup{height:100dvh;overflow-y:auto;padding:calc(24px + env(safe-area-inset-top)) 20px 24px;max-width:560px;margin:0 auto}
+#setup h1{font-size:30px;line-height:1.1;margin:8px 0 10px}
+#setup p{margin:0 0 12px;color:var(--mute)}
+#setup textarea{width:100%;min-height:180px;font:14px/1.4 ui-monospace,monospace;direction:ltr;text-align:left;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+#setup .err{color:var(--acc);min-height:22px;font-size:14px;margin-top:6px}
+.big{width:100%;min-height:50px;border-radius:14px;background:var(--acc);color:#fff;font-weight:700;margin-top:8px}
+.logo{font-size:56px}
+</style>
+<section id="setup" hidden>
+  <div class="logo">🛒</div>
+  <h1>הגדרה ראשונה</h1>
+  <p>הדביקו כאן את קטע ההגדרות של Firebase (firebaseConfig). צריך לעשות את זה פעם אחת בלבד, ורק בטלפון הראשון. בן/בת הזוג יקבלו קישור מוכן.</p>
+  <textarea id="cfgIn" placeholder="const firebaseConfig = {&#10;  apiKey: &quot;...&quot;,&#10;  authDomain: &quot;...&quot;,&#10;  projectId: &quot;...&quot;,&#10;  ...&#10;};"></textarea>
+  <div class="err" id="cfgErr"></div>
+  <button class="big" id="cfgGo">יצירת הרשימה</button>
+</section>
+
+<style>
+#app{height:100dvh;display:flex;flex-direction:column;max-width:720px;margin:0 auto;background:var(--chat);padding-top:env(safe-area-inset-top)}
+header{background:var(--acc);color:#fff;padding:12px 16px 14px;display:flex;flex-direction:column;gap:10px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1#title{margin:0;font-size:22px;line-height:1.1;font-weight:700}
+#status{font-size:13px;opacity:.9}
+.who{display:flex;gap:8px}
+.who button{flex:1;min-height:44px;border-radius:22px;background:rgba(255,255,255,.18);color:#fff;font-weight:500;display:flex;align-items:center;justify-content:center;gap:8px}
+.who button[aria-pressed=true]{background:#fff;color:#1d1a17}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block}
+.da{background:#f39a6b}.db{background:#6fb37a}
+#gear{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:20px;flex:none}
+</style>
+<div id="app" hidden>
+<header>
+  <div class="top">
+    <div><h1 id="title">רשימת קניות</h1><div id="status">מתחבר…</div></div>
+    <button id="gear" aria-label="תפריט">☰</button>
+  </div>
+  <div class="who" role="group" aria-label="מי אני">
+    <button id="wa" aria-pressed="false"><span class="dot da"></span><span id="na">אני</span></button>
+    <button id="wb" aria-pressed="false"><span class="dot db"></span><span id="nb">בן/בת הזוג</span></button>
+  </div>
+</header>
+
+<style>
+main{flex:1;overflow-y:auto;padding:14px 12px 8px;display:flex;flex-direction:column;gap:6px}
+.msg{max-width:82%;padding:8px 12px 6px;border-radius:14px;box-shadow:0 1px 1px rgba(0,0,0,.08);align-self:flex-start;cursor:pointer;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.a{background:var(--a)}.msg.b{background:var(--b)}
+.msg.mine{align-self:flex-end}
+.msg .em{margin-inline-end:6px}
+.msg .meta{display:block;font-size:12px;color:var(--mute);margin-top:2px}
+.acts{display:flex;gap:6px;margin-top:6px}
+.acts button{background:var(--card);border-radius:10px;padding:6px 10px;font-size:14px;min-height:36px}
+.empty{margin:auto;text-align:center;color:var(--mute);max-width:290px}
+.empty b{display:block;font-size:20px;color:var(--ink);margin-bottom:6px}
+.cat{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin:12px 4px 2px}
+.cat small{font-weight:400;color:var(--mute)}
+.row{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:8px 10px;min-height:56px;transition:opacity .2s}
+.row input{width:26px;height:26px;accent-color:var(--acc);flex:none;margin:0}
+.ico{font-size:26px;width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:10px;background:var(--chat)}
+.row .t{flex:1;font-size:17px;line-height:1.25}
+.row .by{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--mute);margin-top:2px}
+.row.done{opacity:.45}.row.done .t span:first-child{text-decoration:line-through}
+.row.missing{background:var(--miss)}
+.mb{flex:none;min-height:38px;padding:0 12px;border-radius:19px;border:1.5px solid var(--line)!important;font-size:14px;font-weight:500}
+.row.missing .mb{background:#d99a00;border-color:#d99a00!important;color:#fff}
+.sec{font-size:13px;color:var(--mute);margin:14px 4px 2px}
+</style>
+<main id="list" aria-live="polite"></main>
+
+<style>
+footer{background:var(--bg);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+.bar{display:flex;gap:8px}
+.bar button{flex:1;min-height:46px;border-radius:12px;font-weight:700}
+.go{background:var(--ink);color:var(--bg)}
+.ghost{background:var(--card);border:1px solid var(--line)!important}
+.comp{display:flex;align-items:flex-end;gap:8px}
+#txt{flex:1;resize:none;font:16px/1.4 Rubik,system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:22px;padding:11px 16px;max-height:140px;min-height:46px}
+#send{width:46px;height:46px;border-radius:50%;background:var(--acc);color:#fff;flex:none;display:flex;align-items:center;justify-content:center}
+#send svg{transform:scaleX(-1)}
+#send:disabled{opacity:.4}
+</style>
+<footer>
+  <div class="bar" id="bar"></div>
+  <div class="comp">
+    <textarea id="txt" rows="1" placeholder="מה צריך לקנות? (Enter = שורה חדשה)" aria-label="מוצר חדש"></textarea>
+    <button id="send" aria-label="שליחה" disabled><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5 21 12 3 3.5v6.6L15 12 3 13.9z"/></svg></button>
+  </div>
+</footer>
+</div>
+
+<style>
+dialog{border:0;border-radius:18px;padding:20px;background:var(--card);color:var(--ink);width:min(92vw,400px);max-height:85dvh}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{margin:0 0 12px;font-size:20px}
+dialog label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+dialog input{width:100%;font:16px Rubik,system-ui,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+dialog p{margin:0 0 8px}
+dialog .bar{margin-top:16px}
+.menu button{display:block;width:100%;text-align:start;padding:14px 8px;border-bottom:1px solid var(--line);font-size:17px}
+.cats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cats button{background:var(--bg);border-radius:12px;padding:12px 8px;font-size:15px;min-height:48px;text-align:start}
+.cats button[aria-pressed=true]{outline:2px solid var(--acc)}
+#shareLink{direction:ltr;font-size:13px}
+</style>
+<dialog id="dlgMenu" class="menu">
+  <h2>תפריט</h2>
+  <button id="mShare">🔗 שיתוף עם בן/בת הזוג</button>
+  <button id="mNames">✏️ שינוי שמות</button>
+  
+  <div class="bar"><button class="ghost" data-close>סגירה</button></div>
+</dialog>
+<dialog id="dlgNames">
+  <h2>שמות בני הזוג</h2>
+  <label for="inA">כפתור ראשון</label><input id="inA" maxlength="20">
+  <label for="inB">כפתור שני</label><input id="inB" maxlength="20">
+  <div class="bar"><button class="ghost" data-close>ביטול</button><button class="go" id="nSave">שמירה</button></div>
+</dialog>
+<dialog id="dlgShare">
+  <h2>שיתוף הרשימה</h2>
+  <p>שלחו את הקישור הזה לבן/בת הזוג. מי שפותח אותו מתחבר לאותה רשימה, בלי סיסמה ובלי הגדרות.</p>
+  <input id="shareLink" readonly>
+  <div class="bar"><button class="ghost" data-close>סגירה</button><button class="go" id="shareGo">העתקה / שליחה</button></div>
+</dialog>
+<dialog id="dlgCat">
+  <h2 id="catT">לאיזו קטגוריה?</h2>
+  <div class="cats" id="catList"></div>
+  <div class="bar"><button class="ghost" data-close>ביטול</button></div>
+</dialog>
+<dialog id="dlgAsk">
+  <h2 id="askT"></h2><p id="askP"></p>
+  <div class="bar"><button class="ghost" data-close>ביטול</button><button class="go" id="askYes">אישור</button></div>
+</dialog>
+
+<script>
+/* ===== מילון קטגוריות ואייקונים ===== */
+window.CATS=[
+ {n:'ירקות ופירות',e:'🥬',w:'עגבני🍅 עגבניות שרי🍅 מלפפון🥒 מלפפונים🥒 גזר🥕 בצל🧅 בצל ירוק🌿 שום🧄 תפוח אדמה🥔 תפוחי אדמה🥔 תפו"א🥔 בטטה🍠 חסה🥬 כרוב🥬 פלפל🫑 חציל🍆 קישוא🥒 קישואים🥒 תירס🌽 פטרוזיליה🌿 כוסברה🌿 שמיר🌿 נענע🌿 בזיליקום🌿 עשבי תיבול🌿 לימון🍋 לימונים🍋 תפוח🍎 תפוחים🍎 בננה🍌 בננות🍌 תפוז🍊 תפוזים🍊 קלמנטינ🍊 ענב🍇 אבטיח🍉 מלון🍈 אגס🍐 תות🍓 אבוקדו🥑 פטריות🍄 פטריה🍄 ברוקולי🥦 כרובית🥦 אפרסק🍑 נקטרינ🍑 מנגו🥭 אננס🍍 קיווי🥝 דובדבנ🍒 שזיפ🫐 אוכמניות🫐 רימון🍎 סלק🥬 צנון🥬 תרד🥬 סלרי🥬 ג\'ינג\'ר🫚 ירקות🥬 פירות🍎'},
+ {n:'מוצרי חלב וביצים',e:'🥛',w:'חלב🥛 גבינה🧀 גבינת🧀 גבינות🧀 קוטג\'🧀 קוטג🧀 יוגורט🥛 שמנת🥛 שמנת מתוקה🥛 חמאה🧈 ביצים🥚 ביצה🥚 תבנית ביצים🥚 מעדן🍮 מעדנים🍮 פודינג🍮 לאבנה🧀 צפתית🧀 בולגרית🧀 מוצרלה🧀 פרמזן🧀 ריקוטה🧀 טוב טעם🧀 אשל🥛 אקטימל🥛 מילקי🍮 דני🍮 שוקו🥛 חלב סויה🥛 חלב שקדים🥛 חלב שיבולת🥛'},
+ {n:'לחם ומאפים',e:'🍞',w:'לחם🍞 לחמניות🥖 לחמניה🥖 לחמנייה🥖 פיתה🫓 פיתות🫓 לאפה🫓 בגט🥖 באגט🥖 חלה🍞 חלות🍞 טורטיה🫓 טורטיות🫓 קרואסון🥐 בורקס🥐 מאפה🥐 מאפים🥐 עוגה🍰 עוגת🍰 עוגיות🍪 רוגלך🥐 בייגל🥯 פרוסות🍞'},
+ {n:'בשר, עוף ודגים',e:'🍗',w:'עוף🍗 חזה עוף🍗 שניצל🍗 שניצלים🍗 כרעיים🍗 שוקיים🍗 כנפיים🍗 פרגיות🍗 הודו🍗 בשר🥩 בשר טחון🥩 טחון🥩 סטייק🥩 אנטריקוט🥩 צלעות🥩 צלי🥩 קבב🥩 המבורגר🍔 קציצות🥩 נקניק🌭 נקניקיות🌭 נקניקיה🌭 פסטרמה🥓 שווארמה🥙 כבד🥩 דג🐟 דגים🐟 סלמון🐟 אמנון🐟 דניס🐟 לברק🐟 פילה🐟 שרימפס🦐'},
+ {n:'מזווה ויבשים',e:'🥫',w:'אורז🍚 פסטה🍝 ספגטי🍝 פנה🍝 אטריות🍜 פתיתים🍚 קוסקוס🍚 קינואה🍚 בורגול🍚 עדשים🫘 שעועית🫘 חומוס🫘 גרגרי חומוס🫘 קמח🌾 סוכר🍬 מלח🧂 שמן🫒 שמן זית🫒 שמן קנולה🫒 קטשופ🍅 מיונז🥫 חרדל🥫 טחינה🥫 רסק🥫 רסק עגבניות🥫 שימורים🥫 טונה🥫 תירס שימורים🌽 זיתים🫒 מלפפונים חמוצים🥒 חמוצים🥒 רוטב🥫 קפה☕ נס קפה☕ תה🍵 דבש🍯 ריבה🍯 ממרח🍯 ממרח שוקולד🍫 חמאת בוטנים🥜 קורנפלקס🥣 דגני בוקר🥣 גרנולה🥣 שיבולת שועל🥣 קוואקר🥣 אבקת אפייה🧁 סודה לשתייה🧁 שמרים🧁 וניל🧁 תבלין🧂 תבלינים🧂 פפריקה🧂 כמון🧂 כורכום🧂 פלפל שחור🧂 אגוזים🥜 שקדים🥜 בוטנים🥜 צימוקים🍇 תמרים🌴 חומץ🥫 קרקרים🍘 פריכיות🍘 לחמית🍘 פירורי לחם🍞 מרק🥣 אבקת מרק🥣 קקאו🍫'},
+ {n:'קפואים',e:'🧊',w:'קפוא🧊 קפואה🧊 קפואים🧊 גלידה🍦 ארטיק🍦 קרטיב🍦 אפונה🫛 שעועית ירוקה🫛 פיצה🍕 בצק עלים🥐 בצק🥐 ג\'חנון🥐 מלאווח🫓 כופתאות🥟 קרח🧊'},
+ {n:'משקאות',e:'🥤',w:'מים💧 מים מינרליים💧 בקבוקי מים💧 שישיה💧 סודה🥤 קולה🥤 קוקה קולה🥤 ספרייט🥤 פאנטה🥤 מיץ🧃 מיצים🧃 תפוזינה🧃 פריגת🧃 משקה🥤 משקאות🥤 סירופ🧃 פטל🧃 בירה🍺 יין🍷 וודקה🍸 ערק🍸 סיידר🧃 אייס קפה🧋 שוקו בשקית🥛'},
+ {n:'חטיפים ומתוקים',e:'🍫',w:'שוקולד🍫 במבה🥜 ביסלי🥨 חטיף🍫 חטיפים🍫 צ\'יפס🍟 תפוצ\'יפס🍟 דוריטוס🍟 ממתק🍬 ממתקים🍬 סוכריות🍬 סוכריה🍬 מסטיק🍬 אפרופו🍿 דובונים🍬 וופל🧇 ופלים🧇 בייגלה🥨 פופקורן🍿 גרעינים🌻 קליק🍫 פסק זמן🍫 קינדר🍫'},
+ {n:'ניקיון ובית',e:'🧽',w:'נייר טואלט🧻 טואלט🧻 מגבות נייר🧻 נייר מגבת🧻 טישו🧻 ממחטות🧻 מפיות🧻 אבקת כביסה🧺 ג\'ל כביסה🧺 כביסה🧺 מרכך כביסה🧺 מרכך🧺 סבון כלים🧽 נוזל כלים🧽 ספוג🧽 ספוגים🧽 סקוץ\'🧽 מטליות🧽 מטלית🧽 שקיות אשפה🗑️ שקיות זבל🗑️ שקיות🛍️ אקונומיקה🧴 ניקוי🧽 מנקה🧽 סנו🧴 מסיר שומנים🧴 נייר כסף🧻 נייר אפייה🧻 ניילון נצמד🧻 טבליות למדיח🍽️ מדיח🍽️ חד פעמי🥤 חד פעמיות🥤 כוסות🥤 צלחות🍽️ סכו"ם🍴 סוללות🔋 נורה💡 נורות💡 מטהר אוויר🌸 גפרורים🔥 נרות🕯️'},
+ {n:'טיפוח ופארם',e:'🧴',w:'שמפו🧴 מרכך שיער🧴 סבון🧼 סבון גוף🧼 סבון ידיים🧼 ג\'ל רחצה🧴 תחליב🧴 משחת שיניים🪥 משחת🪥 מברשת שיניים🪥 מי פה🪥 חוט דנטלי🪥 דאודורנט🧴 קרם🧴 קרם הגנה🧴 תחבושות🩹 טמפונים🩹 סכיני גילוח🪒 קצף גילוח🪒 צמר גפן☁️ מקלוני אוזניים☁️ פלסטרים🩹 פלסטר🩹 ג\'ל לשיער🧴'},
+ {n:'תינוקות',e:'🍼',w:'חיתולים🍼 טיטולים🍼 מגבונים🧻 מטרנה🍼 סימילאק🍼 תמ"ל🍼 דייסה🥣 מוצץ🍼 בקבוק לתינוק🍼 משחת החתלה🧴'},
+ {n:'אחר',e:'🛒',w:''}
+];
+</script>
+
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {initializeFirestore,persistentLocalCache,collection,doc,setDoc,updateDoc,deleteDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const $=id=>document.getElementById(id);
+const CATS=window.CATS, OTHER=CATS.length-1;
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+
+/* ---------- זיהוי קטגוריה ואייקון ---------- */
+const norm=s=>String(s).toLowerCase().replace(/[״“”]/g,'"').replace(/[׳’`]/g,"'").replace(/\s+/g,' ').trim();
+const keyOf=s=>norm(s).replace(/[\d.,]+/g,' ').replace(/(^|\s)(ק"ג|קילו|גרם|ליטר|יח'|יחידות|חבילות|חבילה|בקבוקים|קופסאות)(?=\s|$)/g,' ').replace(/\s+/g,' ').trim();
+const DICT=[];
+CATS.forEach((c,ci)=>{
+  const re=/([^\p{Extended_Pictographic}]+?)(\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*)/gu;let m;
+  while((m=re.exec(c.w))){const k=norm(m[1]);if(k)DICT.push({k,c:ci,e:m[2]})}
+});
+DICT.sort((x,y)=>y.k.length-x.k.length);
+let learn={};
+function classify(text){
+  const k=keyOf(text),t=' '+norm(text)+' ';
+  if(learn[k]!=null&&CATS[learn[k]]){
+    const ci=learn[k];const hit=DICT.find(d=>t.includes(d.k));
+    return {cat:ci,emoji:hit?hit.e:CATS[ci].e};
+  }
+  const hit=DICT.find(d=>t.includes(d.k));
+  return hit?{cat:hit.c,emoji:hit.e}:{cat:OTHER,emoji:CATS[OTHER].e};
+}
+
+/* ---------- הגדרה ---------- */
+function parseCfg(s){
+  const o={};const re=/(\w+)\s*:\s*["']([^"']+)["']/g;let m;
+  while((m=re.exec(s)))o[m[1]]=m[2];
+  try{const j=JSON.parse(s);if(j&&j.apiKey)return j}catch(e){}
+  return o.apiKey&&o.projectId?o:null;
+}
+const b64e=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d=s=>JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/')))));
+
+const hm=location.hash.match(/j=([\w-]+)/);
+if(hm){try{const j=b64d(hm[1]);if(j.c&&j.l){LS.set('cfg',JSON.stringify(j.c));LS.set('list',j.l)}}catch(e){}history.replaceState(null,'',location.pathname+location.search)}
+
+const BUILTIN={c:{apiKey:"AIzaSyDBtFXR3aL9Lm1gVujY_eRnFhqKQzvk8K4",authDomain:"knioy-2a487.firebaseapp.com",projectId:"knioy-2a487",storageBucket:"knioy-2a487.firebasestorage.app",messagingSenderId:"916225712071",appId:"1:916225712071:web:e31d1fd220e35a8473c3e2"},l:'jgok0763osc9nc94wp9z'};
+let cfg=null,listId=LS.get('list')||BUILTIN.l;try{cfg=JSON.parse(LS.get('cfg'))}catch(e){}
+cfg=cfg||BUILTIN.c;
+if(cfg&&listId)boot();else $('setup').hidden=false;
+
+$('cfgGo').onclick=()=>{
+  const c=parseCfg($('cfgIn').value);
+  if(!c){$('cfgErr').textContent='לא הצלחתי לקרוא את ההגדרות. ודאו שהעתקתם את כל הקטע, כולל apiKey ו-projectId.';return}
+  const id=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(36).padStart(2,'0')).join('').slice(0,20);
+  LS.set('cfg',JSON.stringify(c));LS.set('list',id);cfg=c;listId=id;
+  $('setup').hidden=true;boot();
+};
+
+/* ---------- האפליקציה ---------- */
+function boot(){
+const list=$('list'),txt=$('txt'),send=$('send'),bar=$('bar'),status=$('status');
+$('app').hidden=false;
+let db;
+try{
+  const app=initializeApp(cfg);
+  try{db=initializeFirestore(app,{localCache:persistentLocalCache()})}catch(e){db=initializeFirestore(app,{})}
+}catch(e){status.textContent='שגיאה בהגדרות Firebase';console.error(e);return}
+
+const P=(...a)=>[db,'lists',listId,...a];
+let lastMode=null,items=[],state={mode:'list',names:{a:'אני',b:'בן/בת הזוג'}},stateReady=false,openId=null;
+let who=LS.get('who');
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nm=k=>(state.names&&state.names[k])||(k==='a'?'אני':'בן/בת הזוג');
+const hmTime=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const fail=e=>{status.textContent='⚠️ לא נשמר – בדקו חיבור או הרשאות Firebase';console.error(e)};
+const catOf=i=>(i.cat!=null&&CATS[i.cat])?i.cat:OTHER;
+
+function setWho(k){who=k;LS.set('who',k);renderHead();render();upd()}
+$('wa').onclick=()=>setWho('a');$('wb').onclick=()=>setWho('b');
+
+function renderHead(){
+  $('na').textContent=nm('a');$('nb').textContent=nm('b');
+  $('wa').setAttribute('aria-pressed',who==='a');$('wb').setAttribute('aria-pressed',who==='b');
+  $('title').textContent=state.mode==='shop'?'מצב קנייה 🛒':'רשימת קניות';
+}
+
+function render(){
+  const shop=state.mode==='shop';
+  const modeChanged=lastMode!==state.mode;lastMode=state.mode;
+  const arr=items.slice().sort((x,y)=>x.t-y.t);
+  if(!arr.length){
+    list.innerHTML=`<div class="empty"><b>${shop?'אין מה לקנות':'הרשימה ריקה'}</b>${who?'כתבו מוצר למטה ושלחו בחץ. כל שורה היא מוצר נפרד.':'קודם בחרו למעלה מי אתם.'}</div>`;
+  }else if(!shop){
+    list.innerHTML=arr.map(i=>`<div class="msg ${i.by==='b'?'b':'a'} ${i.by===who?'mine':''}" data-id="${esc(i.id)}"><span class="em">${esc(i.emoji||CATS[catOf(i)].e)}</span>${esc(i.text)}${i.status==='missing'?' <small>(לא היה בפעם הקודמת)</small>':''}<span class="meta">${esc(nm(i.by))} · ${esc(CATS[catOf(i)].n)} · ${hmTime(i.t)}</span>${openId===i.id?`<div class="acts"><button data-cat="${esc(i.id)}">🏷️ קטגוריה</button><button data-del="${esc(i.id)}">🗑️ מחיקה</button></div>`:''}</div>`).join('');
+    list.scrollTop=list.scrollHeight;
+  }else{
+    const open=arr.filter(i=>i.status!=='done'&&i.status!=='missing');
+    const done=arr.filter(i=>i.status==='done'),miss=arr.filter(i=>i.status==='missing');
+    const row=i=>`<div class="row ${i.status==='done'?'done':''} ${i.status==='missing'?'missing':''}">
+      <input type="checkbox" aria-label="נקנה: ${esc(i.text)}" data-chk="${esc(i.id)}" ${i.status==='done'?'checked':''}>
+      <button class="ico" data-cat="${esc(i.id)}" aria-label="שינוי קטגוריה">${esc(i.emoji||CATS[catOf(i)].e)}</button>
+      <div class="t"><span>${esc(i.text)}</span><div class="by"><span class="dot ${i.by==='b'?'db':'da'}"></span>${esc(nm(i.by))}</div></div>
+      ${i.status==='done'?'':`<button class="mb" data-miss="${esc(i.id)}" aria-pressed="${i.status==='missing'}">${i.status==='missing'?'חסר ✓':'חסר'}</button>`}
+    </div>`;
+    let h=`<div class="sec">נשארו ${open.length} מתוך ${arr.length}${miss.length?` · ${miss.length} חסרים`:''}</div>`;
+    CATS.forEach((c,ci)=>{
+      const g=open.filter(i=>catOf(i)===ci);
+      if(g.length)h+=`<div class="cat">${c.e} ${esc(c.n)} <small>${g.length}</small></div>`+g.map(row).join('');
+    });
+    if(miss.length)h+=`<div class="cat">🚫 לא היה בחנות <small>יחזרו לרשימה הבאה</small></div>`+miss.map(row).join('');
+    if(done.length)h+=`<div class="cat">✅ נקנו <small>${done.length}</small></div>`+done.map(row).join('');
+    list.innerHTML=h;
+    if(modeChanged)list.scrollTop=0;
+  }
+  bar.innerHTML=shop
+    ?`<button class="ghost" id="back">חזרה לרשימה</button><button class="go" id="finish">סיום קנייה</button>`
+    :(arr.length?`<button class="go" id="start">🛒 התחלת קנייה</button>`:'');
+  txt.placeholder=shop?'שכחנו משהו? הוסיפו כאן':'מה צריך לקנות? (Enter = שורה חדשה)';
+}
+
+const patch=(id,o)=>{const it=items.find(i=>i.id===id);if(it)Object.assign(it,o);render();updateDoc(doc(...P('items',id)),o).catch(fail)};
+
+list.addEventListener('click',e=>{
+  const b=e.target.closest('[data-del],[data-cat],[data-miss]');
+  if(b){
+    e.stopPropagation();
+    if(b.dataset.del)return remove(b.dataset.del);
+    if(b.dataset.cat)return pickCat(b.dataset.cat);
+    if(b.dataset.miss){const it=items.find(i=>i.id===b.dataset.miss);return patch(b.dataset.miss,{status:it&&it.status==='missing'?'open':'missing'})}
+  }
+  const m=e.target.closest('.msg');
+  if(m){openId=openId===m.dataset.id?null:m.dataset.id;render()}
+});
+list.addEventListener('change',e=>{
+  const c=e.target.closest('[data-chk]');if(c)patch(c.dataset.chk,{status:c.checked?'done':'open'});
+});
+bar.addEventListener('click',e=>{
+  const id=e.target.id;
+  if(id==='start')setMode('shop');
+  if(id==='back')setMode('list');
+  if(id==='finish'){
+    const d=items.filter(i=>i.status==='done'),m=items.filter(i=>i.status==='missing');
+    ask('לסיים את הקנייה?',`${d.length} מוצרים שנקנו יימחקו.${m.length?` ${m.length} מוצרים שהיו חסרים יחזרו לרשימה.`:''} מה שלא נקנה יישאר לפעם הבאה.`,async()=>{
+      items=items.filter(i=>i.status!=='done');
+      for(const i of d)deleteDoc(doc(...P('items',i.id))).catch(fail);
+      setMode('list');
+    });
+  }
+});
+
+function setMode(m){
+  if(!stateReady){status.textContent='רגע, מסתנכרן…';return}
+  state={...state,mode:m};openId=null;renderHead();render();
+  setDoc(doc(...P('meta','state')),state).catch(fail);
+}
+
+function upd(){send.disabled=!txt.value.trim()||!who;txt.style.height='auto';txt.style.height=Math.min(txt.scrollHeight,140)+'px'}
+txt.addEventListener('input',()=>{upd();LS.set('draft',txt.value)});
+txt.value=LS.get('draft')||'';
+send.onclick=()=>{
+  if(!who){status.textContent='בחרו קודם מי אתם';return}
+  const lines=txt.value.split('\n').map(s=>s.trim()).filter(Boolean);
+  if(!lines.length)return;
+  txt.value='';LS.del('draft');upd();txt.focus();
+  let t=Date.now();
+  for(const raw of lines){
+    const text=raw.slice(0,200),id=t.toString(36)+Math.random().toString(36).slice(2,7);
+    const it={text,by:who,t:t++,status:'open',...classify(text)};
+    items.push({id,...it});
+    setDoc(doc(...P('items',id)),it).catch(fail);
+  }
+  render();
+};
+
+function remove(id){
+  ask('למחוק את הפריט?','',()=>{items=items.filter(i=>i.id!==id);openId=null;render();deleteDoc(doc(...P('items',id))).catch(fail)});
+}
+
+let catFor=null;
+function pickCat(id){
+  const it=items.find(i=>i.id===id);if(!it)return;catFor=id;
+  $('catT').textContent='קטגוריה ל"'+it.text+'"';
+  $('catList').innerHTML=CATS.map((c,ci)=>`<button data-ci="${ci}" aria-pressed="${catOf(it)===ci}">${c.e} ${esc(c.n)}</button>`).join('');
+  $('dlgCat').showModal();
+}
+$('catList').onclick=e=>{
+  const b=e.target.closest('[data-ci]');if(!b||!catFor)return;
+  const ci=+b.dataset.ci,it=items.find(i=>i.id===catFor);$('dlgCat').close();if(!it)return;
+  const emoji=ci===catOf(it)?it.emoji:(classify(it.text).cat===ci?classify(it.text).emoji:CATS[ci].e);
+  patch(catFor,{cat:ci,emoji});
+  learn={...learn,[keyOf(it.text)]:ci};
+  setDoc(doc(...P('meta','learn')),{map:learn}).catch(fail);
+};
+
+let askCb=null;
+function ask(t,p,cb){$('askT').textContent=t;$('askP').textContent=p;askCb=cb;$('dlgAsk').showModal()}
+$('askYes').onclick=()=>{$('dlgAsk').close();askCb&&askCb()};
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+
+$('gear').onclick=()=>$('dlgMenu').showModal();
+$('mNames').onclick=()=>{$('dlgMenu').close();$('inA').value=nm('a');$('inB').value=nm('b');$('dlgNames').showModal()};
+$('nSave').onclick=()=>{
+  const a=$('inA').value.trim()||'אני',b=$('inB').value.trim()||'בן/בת הזוג';
+  $('dlgNames').close();state={...state,names:{a,b}};renderHead();render();
+  if(stateReady)setDoc(doc(...P('meta','state')),state).catch(fail);
+};
+const shareUrl=()=>listId===BUILTIN.l?location.origin+location.pathname:location.origin+location.pathname+'#j='+b64e({c:cfg,l:listId});
+$('mShare').onclick=()=>{$('dlgMenu').close();$('shareLink').value=shareUrl();$('dlgShare').showModal()};
+$('shareGo').onclick=async()=>{
+  const u=shareUrl();
+  try{if(navigator.share){await navigator.share({title:'רשימת הקניות שלנו',url:u});return}}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(u);$('shareGo').textContent='הועתק ✓'}catch(e){$('shareLink').select();$('shareGo').textContent='סמנו והעתיקו'}
+};
+
+renderHead();render();upd();
+
+const to=setTimeout(()=>{status.textContent='החיבור איטי… בדקו אינטרנט'},10000);
+onSnapshot(collection(...P('items')),{includeMetadataChanges:true},snap=>{
+  clearTimeout(to);
+  items=snap.docs.map(d=>({id:d.id,...d.data()}));
+  status.textContent=snap.metadata.fromCache?'לא מחובר – השינויים יישלחו כשתחזור הקליטה':'מסונכרן ✓';
+  render();upd();
+},e=>{clearTimeout(to);fail(e)});
+onSnapshot(doc(...P('meta','state')),snap=>{
+  if(snap.exists())state={mode:'list',...snap.data()};
+  if(!snap.metadata.fromCache)stateReady=true;
+  renderHead();render();
+},fail);
+onSnapshot(doc(...P('meta','learn')),snap=>{if(snap.exists())learn=snap.data().map||{}},()=>{});
+}
+</script>
+</body>
+</html>
